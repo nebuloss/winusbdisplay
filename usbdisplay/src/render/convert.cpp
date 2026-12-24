@@ -72,6 +72,7 @@ class RowPool {
     if (total < 1) {
       total = 1;
     }
+    std::lock_guard<std::mutex> helpers(caller_mutex_);
     Shutdown();
     std::lock_guard<std::mutex> lock(mutex_);
     running_ = true;
@@ -81,9 +82,15 @@ class RowPool {
   }
 
   /* Runs body(first, last) over [0, rows) split across the pool, including
-   * the calling thread, and returns once every chunk is finished. */
+   * the calling thread, and returns once every chunk is finished.
+   *
+   * One caller has the helpers at a time, and one that finds them taken
+   * does its own work alone rather than waiting. There is a caller for each
+   * screen, and waiting would let a busy one hold up the frames of the
+   * other, which Windows answers by declaring the monitor hung. */
   void Run(int rows, const std::function<void(int, int)>& body) {
-    const unsigned total = workers();
+    std::unique_lock<std::mutex> helpers(caller_mutex_, std::try_to_lock);
+    const unsigned total = helpers.owns_lock() ? workers() : 1;
     if (total <= 1 || rows < 64) {
       body(0, rows);
       return;
@@ -185,6 +192,7 @@ class RowPool {
   }
 
   std::vector<std::thread> threads_;
+  std::mutex caller_mutex_; /* held by whoever has work in the pool */
   std::mutex mutex_;
   std::condition_variable work_cv_;
   std::condition_variable done_cv_;

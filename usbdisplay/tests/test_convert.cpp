@@ -10,10 +10,12 @@
  * hypothetical: it happened, and unifying the arithmetic is what fixed it.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iterator>
 #include <cstring>
+#include <thread>
 #include <vector>
 
 #include "../src/render/convert.h"
@@ -56,6 +58,50 @@ TEST(conversion, simd_and_scalar_agree_exactly_at_every_width) {
                      "the paths must agree exactly, not closely, or text "
                      "shimmers as regions are redrawn at different widths");
   }
+}
+
+TEST(conversion, two_screens_can_convert_at_the_same_time) {
+  /* With two adapters there are two pipelines, each on its own thread, and
+   * the pool of helper threads behind the conversion is shared. It once
+   * assumed a single caller: the second overwrote the first's work, which
+   * crashed the driver or left a screen waiting for ever. */
+  static constexpr int kWidth = 1920;
+  static constexpr int kHeight = 256;
+  const auto convert = [](uint8_t red, uint8_t green, uint8_t blue,
+                          bool* agreed) {
+    const std::vector<uint8_t> row = SolidRow(kWidth, red, green, blue);
+    std::vector<uint8_t> image;
+    for (int y = 0; y < kHeight; ++y) {
+      image.insert(image.end(), row.begin(), row.end());
+    }
+    std::vector<uint8_t> expected(static_cast<size_t>(kWidth) * 2);
+    ConvertRow(expected.data(), row.data(), kWidth);
+
+    std::vector<uint8_t> converted(expected.size() * kHeight);
+    *agreed = true;
+    for (int pass = 0; pass < 500; ++pass) {
+      std::fill(converted.begin(), converted.end(), static_cast<uint8_t>(0));
+      if (!ConvertRegion(converted.data(), converted.size(), image.data(),
+                         row.size(), Make(0, 0, kWidth, kHeight),
+                         PictureAdjust(), nullptr)) {
+        *agreed = false;
+      }
+      for (int y = 0; y < kHeight; ++y) {
+        if (memcmp(converted.data() + expected.size() * y, expected.data(),
+                   expected.size()) != 0) {
+          *agreed = false;
+        }
+      }
+    }
+  };
+
+  bool first = false;
+  bool second = false;
+  std::thread other([&] { convert(255, 0, 0, &second); });
+  convert(0, 0, 255, &first);
+  other.join();
+  CHECK_BECAUSE(first && second,
+                "every row must be converted, and from the right image");
 }
 
 TEST(conversion, known_colours_match_the_reference_values) {
