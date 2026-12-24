@@ -1944,9 +1944,17 @@ underneath it.** That is a real defect against the vendor's own reference
 regardless of what it turns out to explain.
 
 A second, plainer bug fell out of the same comparison: **the power-on command
-was only ever sent by `Reset`**, so the ordinary attach path programmed a
-mode without it. It now sits where the vendor puts it, between the stop and
-the programming.
+was sent in the wrong place**, before the stop. It now sits where the vendor
+puts it, between the stop and the programming.
+
+**Corrected:** this used to say only `Reset` sent it, so the ordinary attach
+path went without. Not so: `CommitModes` and the console tool both called
+`PowerOn` immediately before `SetMode`. The first version of the fix missed
+those calls, so it sent power-on twice, the first time to a chip whose video
+path was still running. They are now removed. **Any observation of the panel
+made with that first version, including the boot that stayed lit for
+twenty-two minutes, was made with the extra command present.** Whether it
+matters to the dark panel is not known.
 
 Both are fixed in `SetModeLocked`, and `tests/test_chip.cpp` pins the new
 behaviour: programming must leave the transmitter muted, and must issue the

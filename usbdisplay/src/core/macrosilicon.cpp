@@ -212,9 +212,9 @@ bool MacroSiliconDevice::SetModeLocked(const Mode& mode) {
   Settle();
 
   /* Power on belongs here, between the stop and the programming, which is
-   * where the vendor puts it. Reset used to call it before this function and
-   * nothing else called it at all, so the ordinary attach path programmed a
-   * mode without it. */
+   * where the vendor puts it. Callers must not send it themselves first: the
+   * driver, the console tool and Reset all used to, which powered on a chip
+   * whose video path was still running. */
   if (!PowerOn()) {
     return false;
   }
@@ -475,8 +475,7 @@ bool MacroSiliconDevice::ResetLocked() {
   output_enabled_ = false;
   /* Power on is no longer done here: SetModeLocked does it, in the place in
    * the sequence the vendor puts it, which is after the pipeline has been
-   * stopped rather than before. Doing it twice is harmless but doing it here
-   * only meant the ordinary attach path never did it at all. */
+   * stopped rather than before. */
   return SetModeLocked(last_mode_);
 }
 

@@ -533,7 +533,7 @@ NTSTATUS IndirectDevice::CommitModes(const IDARG_IN_COMMITMODES* args) {
           hz);
       return STATUS_INVALID_PARAMETER;
     }
-    if (!device_->PowerOn() || !device_->SetMode(*mode)) {
+    if (!device_->SetMode(*mode)) {
       Log("CommitModes: programming failed: %s", device_->error().c_str());
       return STATUS_DEVICE_DATA_ERROR;
     }

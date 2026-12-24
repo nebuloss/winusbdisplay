@@ -628,7 +628,7 @@ int CmdSelfTest() {
 /* Sends one full image built on the CPU. Shared by testpattern. */
 bool SendImage(MacroSiliconDevice* chip, const Mode& mode, const uint8_t* rgb,
                size_t stride) {
-  if (!chip->PowerOn() || !chip->SetMode(mode)) {
+  if (!chip->SetMode(mode)) {
     fprintf(stderr, "error: %s\n", chip->error().c_str());
     return false;
   }
@@ -674,7 +674,7 @@ bool SendImage(MacroSiliconDevice* chip, const Mode& mode, const uint8_t* rgb,
 bool SendImageBanded(MacroSiliconDevice* chip, const Mode& mode,
                      const uint8_t* rgb, size_t stride, int band_rows,
                      int transmissions) {
-  if (!chip->PowerOn() || !chip->SetMode(mode)) {
+  if (!chip->SetMode(mode)) {
     fprintf(stderr, "error: %s\n", chip->error().c_str());
     return false;
   }
@@ -754,7 +754,7 @@ int CmdTrigger(int argc, char** argv) {
   if (!chip) {
     return 1;
   }
-  if (!chip->PowerOn() || !chip->SetMode(mode)) {
+  if (!chip->SetMode(mode)) {
     fprintf(stderr, "error: %s\n", chip->error().c_str());
     return 1;
   }
@@ -882,7 +882,7 @@ int CmdBench(int argc, char** argv) {
   if (!chip) {
     return 1;
   }
-  if (!chip->PowerOn() || !chip->SetMode(mode)) {
+  if (!chip->SetMode(mode)) {
     fprintf(stderr, "error: %s\n", chip->error().c_str());
     return 1;
   }
@@ -930,7 +930,7 @@ int CmdBenchSizes(int argc, char** argv) {
   if (!chip) {
     return 1;
   }
-  if (!chip->PowerOn() || !chip->SetMode(mode)) {
+  if (!chip->SetMode(mode)) {
     fprintf(stderr, "error: %s\n", chip->error().c_str());
     return 1;
   }

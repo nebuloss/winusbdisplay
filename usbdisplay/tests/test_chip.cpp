@@ -658,6 +658,32 @@ TEST(modeset, programs_the_captured_sequence_in_order) {
                 "still reporting success");
 }
 
+TEST(modeset, powers_on_once_between_the_stop_and_the_programming) {
+  Harness harness;
+  CHECK(harness.chip->SetMode(Mode1080p60()));
+
+  int power_commands = 0;
+  for (const FakeLink::Control& command : harness.link->controls) {
+    if (command.op() == kOpVideo && command.sub_op() == kVideoPower) {
+      ++power_commands;
+      CHECK_EQ(static_cast<int>(command.bytes[2]), 1);
+    }
+  }
+  CHECK_EQ_BECAUSE(power_commands, 1,
+                   "setting a mode powers the chip on by itself, which is why "
+                   "no caller sends the command beforehand");
+
+  const int stop_transfers = harness.link->IndexOfCommand(kVideoTransferEnable);
+  const int stop_video = harness.link->IndexOfCommand(kVideoEnable);
+  const int power = harness.link->IndexOfCommand(kVideoPower);
+  const int transfer_mode = harness.link->IndexOfCommand(kVideoTransferMode);
+  CHECK(stop_transfers >= 0 && stop_video >= 0);
+  CHECK_BECAUSE(stop_transfers < power && stop_video < power &&
+                    power < transfer_mode,
+                "the vendor stops the pipeline, then powers on, then "
+                "programs; powering on first touches a running video path");
+}
+
 TEST(modeset, selects_manual_block_mode) {
   Harness harness;
   CHECK(harness.chip->SetMode(Mode1080p60()));

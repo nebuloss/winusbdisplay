@@ -784,8 +784,12 @@ and they are fixed.** Our mode programming stopped transfers and went
 straight on to reprogram; the vendor stops transfers, stops video, mutes the
 transmitter, waits 50 ms, powers on, waits 50 ms, programs, and waits again.
 **So the geometry of a running video path was being changed underneath it.**
-And the power-on command was only ever sent by `Reset`, so the ordinary
-attach path never sent it at all. Both are now as the vendor has them.
+And the power-on command was sent before the stop rather than after it, by
+the driver, the console tool and `Reset` alike. Both are now as the vendor has
+them. (This section used to say the ordinary attach path never sent power-on
+at all. It did, from `CommitModes`, and that early copy outlived the first
+version of the fix.) `SetMode` powers on by itself; **do not call `PowerOn`
+before it.**
 
 **That fix is not verified against the fault, and must not be written up as
 the cure.** The chip recovered on its own before it could be A/B tested, and

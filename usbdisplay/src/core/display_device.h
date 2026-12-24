@@ -135,7 +135,10 @@ class DisplayDevice : public TransferCostModel {
   /* Programs a mode. Implementations must leave the output dark: the panel
    * still holds the previous session's picture, and lighting it before a
    * frame has landed shows that instead of the desktop. The first successful
-   * transfer is what turns it on. */
+   * transfer is what turns it on.
+   *
+   * Includes powering the adapter on, at whatever point in the sequence the
+   * hardware wants it, so callers must not call PowerOn first. */
   virtual bool SetMode(const Mode& mode) = 0;
 
   /* Sends one framed transfer. */
