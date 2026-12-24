@@ -124,6 +124,7 @@
     <ClInclude Include="..\core\macrosilicon.h" />
     <ClInclude Include="..\core\mode.h" />
     <ClInclude Include="..\core\slots.h" />
+    <ClInclude Include="..\core\connector.h" />
     <ClInclude Include="..\render\rect.h" />
     <ClInclude Include="..\render\damage.h" />
     <ClInclude Include="..\render\convert.h" />

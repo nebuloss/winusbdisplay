@@ -2,6 +2,9 @@
 
 #include "control.h"
 
+#include <cfgmgr32.h>
+#include <initguid.h>
+#include <devpkey.h>
 #include <highlevelmonitorconfigurationapi.h>
 #include <lowlevelmonitorconfigurationapi.h>
 #include <physicalmonitorenumerationapi.h>
@@ -9,6 +12,8 @@
 #include <algorithm>
 #include <map>
 #include <string>
+
+#include "../../core/connector.h"
 
 namespace usbdisplay {
 namespace {
@@ -366,6 +371,36 @@ std::wstring ReadNameFromCapabilities(const std::wstring& interface_name) {
   return std::wstring();
 }
 
+/* Which of our driver's connectors a monitor is on, or -1 if that cannot be
+ * told. Read from the identity the driver gave the monitor, because nothing
+ * else separates two identical panels reliably. */
+int SlotFor(const std::wstring& interface_name) {
+  wchar_t instance[MAX_DEVICE_ID_LEN] = {};
+  ULONG size = sizeof(instance);
+  DEVPROPTYPE type = 0;
+  if (CM_Get_Device_Interface_PropertyW(
+          interface_name.c_str(), &DEVPKEY_Device_InstanceId, &type,
+          reinterpret_cast<PBYTE>(instance), &size, 0) != CR_SUCCESS ||
+      type != DEVPROP_TYPE_STRING) {
+    return -1;
+  }
+
+  DEVINST node = 0;
+  if (CM_Locate_DevNodeW(&node, instance, CM_LOCATE_DEVNODE_NORMAL) !=
+      CR_SUCCESS) {
+    return -1;
+  }
+  GUID container = {};
+  size = sizeof(container);
+  if (CM_Get_DevNode_PropertyW(node, &DEVPKEY_Device_ContainerId, &type,
+                               reinterpret_cast<PBYTE>(&container), &size,
+                               0) != CR_SUCCESS ||
+      type != DEVPROP_TYPE_GUID) {
+    return -1;
+  }
+  return SlotFromMonitorIdentity(container);
+}
+
 /* Brightness for a display driven by this project.
  *
  * Preferred over the gamma table for our own hardware, for two reasons.
@@ -382,9 +417,14 @@ std::wstring ReadNameFromCapabilities(const std::wstring& interface_name) {
  *
  * The value lives in the machine-wide settings because the driver runs as a
  * service account with no user settings to read. The installer widens
- * permissions on that one key so this needs no special privileges. */
+ * permissions on that one key so this needs no special privileges.
+ *
+ * Each screen has a value of its own, and shows the shared one until it is
+ * first given it. */
 class UsbDisplayControl : public BrightnessControl {
  public:
+  explicit UsbDisplayControl(int slot) : value_(BrightnessValueName(slot)) {}
+
   const wchar_t* Method() const override { return L"driver"; }
   bool IsHardware() const override { return false; }
 
@@ -395,11 +435,9 @@ class UsbDisplayControl : public BrightnessControl {
       *percent = 100;
       return true;
     }
-    DWORD value = 100, size = sizeof(value), type = 0;
-    if (RegQueryValueExW(key, L"Brightness", nullptr, &type,
-                         reinterpret_cast<LPBYTE>(&value), &size) !=
-            ERROR_SUCCESS ||
-        type != REG_DWORD) {
+    DWORD value = 100;
+    if (!Read(key, value_.c_str(), &value) &&
+        !Read(key, kSharedBrightness, &value)) {
       value = 100;
     }
     RegCloseKey(key);
@@ -428,7 +466,7 @@ class UsbDisplayControl : public BrightnessControl {
       return false;
     }
     const DWORD value = static_cast<DWORD>(percent);
-    const bool ok = RegSetValueExW(key, L"Brightness", 0, REG_DWORD,
+    const bool ok = RegSetValueExW(key, value_.c_str(), 0, REG_DWORD,
                                    reinterpret_cast<const BYTE*>(&value),
                                    sizeof(value)) == ERROR_SUCCESS;
     RegCloseKey(key);
@@ -465,7 +503,7 @@ class UsbDisplayControl : public BrightnessControl {
     }
     const DWORD value = static_cast<DWORD>(current);
     const bool writable =
-        RegSetValueExW(key, L"Brightness", 0, REG_DWORD,
+        RegSetValueExW(key, value_.c_str(), 0, REG_DWORD,
                        reinterpret_cast<const BYTE*>(&value),
                        sizeof(value)) == ERROR_SUCCESS;
     RegCloseKey(key);
@@ -482,6 +520,19 @@ class UsbDisplayControl : public BrightnessControl {
   static constexpr ULONGLONG kMinimumIntervalMs = 250;
   static constexpr const wchar_t* kKey = L"SOFTWARE\\usbdisplay";
 
+  static bool Read(HKEY key, const wchar_t* name, DWORD* value) {
+    DWORD found = 0, size = sizeof(found), type = 0;
+    if (RegQueryValueExW(key, name, nullptr, &type,
+                         reinterpret_cast<LPBYTE>(&found), &size) !=
+            ERROR_SUCCESS ||
+        type != REG_DWORD) {
+      return false;
+    }
+    *value = found;
+    return true;
+  }
+
+  const std::wstring value_;
   int applied_ = 100;
   int wanted_ = 100;
   ULONGLONG last_applied_ms_ = 0;
@@ -613,7 +664,18 @@ std::vector<Monitor> FindMonitors() {
      * general mechanisms; then the image, which always works but gives up
      * some quality at the dark end. */
     if (candidate.adapter.find(L"USB Display") != std::wstring::npos) {
-      std::unique_ptr<UsbDisplayControl> own(new UsbDisplayControl());
+      const int slot = SlotFor(candidate.identity);
+      /* Numbered when another screen would look the same in the list, so
+       * that the two sliders can be told apart. */
+      for (const Candidate& other : g_candidates) {
+        if (slot >= 0 && &other != &candidate &&
+            other.name == candidate.name &&
+            other.adapter == candidate.adapter) {
+          monitor.name += L" (USB " + std::to_wstring(slot + 1) + L")";
+          break;
+        }
+      }
+      std::unique_ptr<UsbDisplayControl> own(new UsbDisplayControl(slot));
       if (own->Probe()) {
         monitor.control = std::move(own);
       }

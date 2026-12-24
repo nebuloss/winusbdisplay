@@ -4,6 +4,8 @@
 
 #include <windows.h>
 
+#include "../core/connector.h"
+
 namespace usbdisplay {
 namespace {
 
@@ -32,7 +34,7 @@ std::string SlotValueName(int slot) {
 
 }  // namespace
 
-Settings ReadSettings() {
+Settings ReadSettings(int slot) {
   Settings settings;
 
   HKEY key = nullptr;
@@ -41,8 +43,11 @@ Settings ReadSettings() {
     return settings;
   }
 
-  settings.brightness =
-      Clamp(static_cast<int>(ReadDword(key, L"Brightness", 100)), 0, 100);
+  const DWORD shared = ReadDword(key, kSharedBrightness, 100);
+  settings.brightness = Clamp(
+      static_cast<int>(
+          ReadDword(key, BrightnessValueName(slot).c_str(), shared)),
+      0, 100);
   settings.contrast =
       Clamp(static_cast<int>(ReadDword(key, L"Contrast", 50)), 0, 100);
   settings.idle_refresh = ReadDword(key, L"IdleRefresh", 1) != 0;

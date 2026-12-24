@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "../core/connector.h"
 #include "log.h"
 
 namespace usbdisplay {
@@ -332,14 +333,7 @@ void Head::CreateMonitor() {
    * has to be the *same* real one each time. One per connector, since two
    * monitors sharing an identity would be taken for one device; the first
    * keeps the value it has always had, so an existing layout survives. */
-  // {8E4D9A41-6B3C-4F27-9E52-D1A70C8B5F36}, last byte plus the connector
-  GUID monitor_identity = {0x8e4d9a41,
-                           0x6b3c,
-                           0x4f27,
-                           {0x9e, 0x52, 0xd1, 0xa7, 0x0c, 0x8b, 0x5f, 0x36}};
-  monitor_identity.Data4[7] =
-      static_cast<unsigned char>(monitor_identity.Data4[7] + slot_);
-  info.MonitorContainerId = monitor_identity;
+  info.MonitorContainerId = MonitorIdentity(slot_);
 
   WDF_OBJECT_ATTRIBUTES attributes;
   WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, MonitorContextWrapper);
@@ -510,7 +504,7 @@ NTSTATUS Head::AssignSwapChain(const IDARG_IN_SETSWAPCHAIN* args) {
   std::unique_ptr<Pipeline> pipeline(
       new Pipeline(args->hSwapChain, &graphics_, &cursor_,
                    args->hNextSurfaceAvailable, device_.get(), sender_.get(),
-                   active_mode_));
+                   active_mode_, slot_));
 
   /* The pointer is set up here, with a swapchain in hand.
    *

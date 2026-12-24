@@ -442,7 +442,7 @@ done
   "${LIBPATHS[@]}" \
   "$WORK"/obj/tray/*.obj \
   user32.lib gdi32.lib gdiplus.lib shell32.lib dxva2.lib \
-  advapi32.lib dwmapi.lib shcore.lib ole32.lib kernel32.lib \
+  advapi32.lib dwmapi.lib shcore.lib cfgmgr32.lib ole32.lib kernel32.lib \
   "${CRT_LIBS[@]}"
 
 log "Built the tools"

@@ -48,8 +48,9 @@ struct Settings {
 
 /* Re-reads the key. Cheap enough to call every couple of seconds from the
  * frame loop, which is how a brightness change takes effect without the
- * monitor having to be restarted. */
-Settings ReadSettings();
+ * monitor having to be restarted. Brightness is the one belonging to the
+ * screen on connector `slot`; everything else is common to all of them. */
+Settings ReadSettings(int slot);
 
 /* Which adapter was last on each of the display's connectors, so that it can
  * have the same one again. See core/slots.h. Kept beside the settings

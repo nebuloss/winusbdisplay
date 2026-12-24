@@ -31,7 +31,7 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /DUNICODE /D_UNICODE ^
   "%ROOT%\src\tools\usbdisplaytray\control.cpp" ^
   "%ROOT%\src\tools\usbdisplaytray\main.cpp" ^
   /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib gdiplus.lib shell32.lib ^
-  dxva2.lib advapi32.lib dwmapi.lib shcore.lib
+  dxva2.lib advapi32.lib dwmapi.lib shcore.lib cfgmgr32.lib
 
 if errorlevel 1 ( echo build failed & exit /b 1 )
 echo built %OUT%\usbdisplaytray.exe

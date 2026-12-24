@@ -207,7 +207,8 @@ without restarting anything.
 
 | Value | Default | Effect |
 |---|---|---|
-| `Brightness` | 100 | 0..100, applied while converting |
+| `Brightness0` to `Brightness3` | none | 0..100 for one screen, by connector, applied while converting |
+| `Brightness` | 100 | the same, for any screen without a value of its own |
 | `Contrast` | 50 | 0..100 |
 | `IdleRefresh` | 1 | repaint periodically so the panel keeps its signal |
 | `GpuThresholdPixels` | 518400 | updates this large convert on the GPU; 0 disables it |

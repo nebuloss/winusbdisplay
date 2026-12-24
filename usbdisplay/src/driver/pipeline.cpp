@@ -144,14 +144,15 @@ int ChooseIdleBandRows(const DisplayDevice* device, int width, int height) {
 Pipeline::Pipeline(IDDCX_SWAPCHAIN swapchain, GraphicsContext* graphics,
                    CursorOverlay* cursor, HANDLE new_frame_event,
                    DisplayDevice* device, FrameSender* sender,
-                   const Mode& mode)
+                   const Mode& mode, int slot)
     : swapchain_(swapchain),
       graphics_(graphics),
       cursor_(cursor),
       new_frame_event_(new_frame_event),
       device_(device),
       sender_(sender),
-      mode_(mode) {
+      mode_(mode),
+      slot_(slot) {
   terminate_event_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
   damage_.Configure(mode_.width, mode_.height, device_);
@@ -160,7 +161,7 @@ Pipeline::Pipeline(IDDCX_SWAPCHAIN swapchain, GraphicsContext* graphics,
   onscreen_stride_ = device_->BytesPerRow(mode_.width);
   onscreen_.assign(onscreen_stride_ * mode_.height, 0);
   onscreen_valid_ = false;
-  settings_ = ReadSettings();
+  settings_ = ReadSettings(slot_);
   gamma_.Reset();
   pending_gamma_.Reset();
 }
@@ -759,7 +760,7 @@ void Pipeline::CheckAdapterReprogrammed() {
 }
 
 void Pipeline::RefreshSettings() {
-  const Settings updated = ReadSettings();
+  const Settings updated = ReadSettings(slot_);
   const bool picture_changed = !(updated.picture() == settings_.picture());
   settings_ = updated;
 
@@ -767,7 +768,9 @@ void Pipeline::RefreshSettings() {
     /* Brightness is applied while converting, so everything already on the
      * panel was converted with the old values and none of it matches what a
      * comparison would now produce. */
-    Log("pipeline: picture settings changed, repainting");
+    Log("pipeline: picture settings changed, brightness %d contrast %d, "
+        "repainting",
+        settings_.brightness, settings_.contrast);
     onscreen_valid_ = false;
     damage_.MarkAll();
   }

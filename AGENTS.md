@@ -501,7 +501,7 @@ Each cost real investigation; the evidence is in `docs/protocol-notes.md`.
   the order dongles are found in differs between a boot and a restart.
   **Windows commits every monitor's mode whenever any one changes**, so an
   unchanged one is skipped rather than reprogrammed.
-  `Brightness` and `Contrast` are still one value for all of them.
+  Brightness is per screen; `Contrast` is still one value for all of them.
 - **The adapter is vsync locked at 60 Hz, on both families.** Cost is
   quantised into 16.67 ms slots. **How much fits in a slot differs by chip
   and is read from it, never assumed**: about 520 KB on the USB 2 parts, a
@@ -703,7 +703,9 @@ Each cost real investigation; the evidence is in `docs/protocol-notes.md`.
   runs inside WUDFHost as LOCAL SERVICE and has no user hive to read. The
   installer widens the ACL on that one key so the brightness control can
   write it without elevating every time a slider moves. The values are
-  `Brightness` (0-100, default 100), `Contrast` (0-100 with 50 neutral),
+  `Brightness0` and up (0-100, one per connector), `Brightness` (what a
+  screen without its own follows, default 100), `Contrast` (0-100 with 50
+  neutral),
   `IdleRefresh` (default on, the keepalive) and `GpuThresholdPixels`, the
   update area above which conversion goes to the shader rather than the
   processor, where zero forces the processor path. All `REG_DWORD`, all read

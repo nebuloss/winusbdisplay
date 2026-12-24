@@ -56,10 +56,12 @@ namespace usbdisplay {
 class Pipeline {
  public:
   /* The graphics context and the pointer belong to the adapter rather
-   * than to any one swapchain, so they are borrowed, not owned. */
+   * than to any one swapchain, so they are borrowed, not owned. `slot` is
+   * the connector, which decides whose brightness applies. */
   Pipeline(IDDCX_SWAPCHAIN swapchain, GraphicsContext* graphics,
            CursorOverlay* cursor, HANDLE new_frame_event,
-           DisplayDevice* device, FrameSender* sender, const Mode& mode);
+           DisplayDevice* device, FrameSender* sender, const Mode& mode,
+           int slot);
   ~Pipeline();
 
   /* Direct3D is set up on the calling thread so a failure can be reported
@@ -125,6 +127,7 @@ class Pipeline {
   DisplayDevice* device_;
   FrameSender* sender_;
   Mode mode_;
+  const int slot_;
 
   /* The last image the compositor handed over.
    *
