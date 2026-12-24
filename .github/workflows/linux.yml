@@ -75,7 +75,9 @@ jobs:
 
   driver:
     name: driver, cross compiled
-    runs-on: ubuntu-latest
+    # Pinned: the LLVM project publishes no clang 19 packages for 26.04,
+    # which is what ubuntu-latest has become.
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
