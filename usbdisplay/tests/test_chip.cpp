@@ -20,9 +20,11 @@
 #include <map>
 #include <set>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "../src/core/macrosilicon.h"
+#include "../src/core/slots.h"
 #include "testing.h"
 
 using namespace usbdisplay;
@@ -641,6 +643,48 @@ TEST(defaultmode, a_usb2_chip_is_offered_the_sustainable_rate_first) {
       FirstFullHdRate(harness.chip->SupportedModes(VideoPort::kHdmi)) == 30,
       "a whole frame costs eight slots on these parts, so 60 cannot be "
       "sustained and 30 is the honest default");
+}
+
+/* ---- which connector each adapter gets ---------------------------------- */
+
+TEST(slots, a_first_adapter_takes_the_first_connector) {
+  AdapterSlot slots[kMaxAdapters];
+  CHECK_EQ(ChooseSlot(slots, "a"), 0);
+}
+
+TEST(slots, an_adapter_returns_to_its_own_connector) {
+  AdapterSlot slots[kMaxAdapters];
+  slots[0].remembered = "a";
+  slots[1].remembered = "b";
+  CHECK_EQ_BECAUSE(ChooseSlot(slots, "b"), 1,
+                   "the order adapters are found in varies between a boot and "
+                   "a restart, and following it swaps the user's screens");
+}
+
+TEST(slots, a_new_adapter_does_not_take_an_absent_ones_place) {
+  AdapterSlot slots[kMaxAdapters];
+  slots[0].remembered = "a";
+  CHECK_EQ_BECAUSE(ChooseSlot(slots, "b"), 1,
+                   "the other adapter may only be unplugged for the moment");
+}
+
+TEST(slots, a_claimed_connector_is_reused_when_nothing_else_is_left) {
+  AdapterSlot slots[kMaxAdapters];
+  for (size_t i = 0; i < kMaxAdapters; ++i) {
+    slots[i].remembered = "old" + std::to_string(i);
+  }
+  slots[0].occupied = true;
+  CHECK_EQ_BECAUSE(ChooseSlot(slots, "new"), 1,
+                   "a screen in somebody else's place beats no screen");
+}
+
+TEST(slots, a_connector_in_use_is_never_given_away) {
+  AdapterSlot slots[kMaxAdapters];
+  for (AdapterSlot& slot : slots) {
+    slot.remembered = "a";
+    slot.occupied = true;
+  }
+  CHECK_EQ(ChooseSlot(slots, "a"), -1);
 }
 
 TEST(modeset, programs_the_captured_sequence_in_order) {

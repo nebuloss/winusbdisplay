@@ -43,16 +43,18 @@ class UsbLink : public Link {
  public:
   ~UsbLink() override;
 
-  /* Opens the first adapter found. With `require_panel` false the data
-   * interface is optional, which is how the read-only commands work on a
-   * machine with no driver installed.
+  /* Opens the adapter named by `identity`, or the first that will open when
+   * it is empty. With `require_panel` false the data interface is optional,
+   * which is how the read-only commands work on a machine with no driver
+   * installed.
    *
    * When more than one dongle is plugged in, the two interfaces are paired by
    * container id, the property Windows gives every interface of one physical
    * device. Pairing them by enumeration order instead works right up until
    * somebody plugs in a second adapter and then sends one dongle's pixels
    * while reading the other's EDID. */
-  static std::unique_ptr<UsbLink> Open(bool require_panel, std::string* error);
+  static std::unique_ptr<UsbLink> Open(bool require_panel, std::string* error,
+                                       const std::string& identity = "");
 
   std::string Describe() const override;
   bool HasPanel() const override { return winusb_ != nullptr; }
@@ -76,6 +78,13 @@ class UsbLink : public Link {
   };
   static std::vector<Interface> Enumerate();
 
+  /* A name for the physical adapter an interface belongs to, the same for
+   * all of its interfaces and the same after a restart. */
+  static std::string IdentityOf(const Interface& entry);
+
+  /* The adapters that have both halves present, so could be driven. */
+  static std::vector<std::string> Identities();
+
  private:
   UsbLink() = default;
   bool OpenHid(const std::wstring& path, std::string* error);
@@ -84,6 +93,9 @@ class UsbLink : public Link {
   HANDLE hid_ = nullptr;
   size_t feature_report_size_ = 0;
   std::vector<uint8_t> feature_scratch_;
+
+  /* What StillPresent looks for: the interface this link actually opened. */
+  std::wstring present_path_;
 
   HANDLE winusb_file_ = nullptr;
   void* winusb_ = nullptr;

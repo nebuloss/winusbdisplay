@@ -208,16 +208,22 @@ class DisplayDevice : public TransferCostModel {
   virtual const std::string& error() const = 0;
 };
 
-/* Finds and opens whatever is plugged in.
+/* Every supported adapter plugged in right now, each named by a string that
+ * means nothing except that it is unique and the same after a restart. An
+ * empty list is an ordinary state rather than an error: the display driver
+ * starts anyway and waits for one to be plugged in. */
+std::vector<std::string> ListDisplayDevices();
+
+/* Opens one of them.
  *
  * The only place in the driver that names a concrete device. Adding support
  * for another adapter means adding a probe here and an implementation of the
  * interface above; nothing else in the tree needs to change.
  *
- * Returns null when no supported adapter is present, which is an ordinary
- * state rather than an error: the display driver starts anyway and waits for
- * one to be plugged in. */
-std::unique_ptr<DisplayDevice> OpenDisplayDevice(std::string* error);
+ * Returns null when it has gone or something else holds it, with the reason
+ * in `error`. */
+std::unique_ptr<DisplayDevice> OpenDisplayDevice(const std::string& identity,
+                                                 std::string* error);
 
 /* Opens a device that writes what it would have sent into a directory. Used
  * by the console tool to exercise the whole pipeline with no hardware. */

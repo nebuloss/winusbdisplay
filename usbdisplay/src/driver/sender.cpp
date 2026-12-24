@@ -22,7 +22,10 @@ void FrameSender::Start() {
     return;
   }
   running_ = true;
-  worker_ = std::thread(&FrameSender::Worker, this);
+  worker_ = std::thread([this, slot = CurrentLogSlot()] {
+    const LogSlotScope tag(slot);
+    Worker();
+  });
 }
 
 void FrameSender::Stop() {

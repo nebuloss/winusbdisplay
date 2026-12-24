@@ -12,6 +12,7 @@ extern "C" {
 #include <hidsdi.h>
 }
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cwctype>
@@ -183,7 +184,57 @@ std::vector<UsbLink::Interface> UsbLink::Enumerate() {
   return found;
 }
 
-std::unique_ptr<UsbLink> UsbLink::Open(bool require_panel, std::string* error) {
+std::string UsbLink::IdentityOf(const Interface& entry) {
+  if (entry.has_container) {
+    const GUID& id = entry.container;
+    char text[64];
+    _snprintf_s(text, sizeof(text), _TRUNCATE,
+                "{%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x}", id.Data1,
+                id.Data2, id.Data3, id.Data4[0], id.Data4[1], id.Data4[2],
+                id.Data4[3], id.Data4[4], id.Data4[5], id.Data4[6],
+                id.Data4[7]);
+    return text;
+  }
+  /* Device paths are plain ASCII, so narrowing loses nothing. */
+  std::string path;
+  path.reserve(entry.path.size());
+  for (wchar_t c : entry.path) {
+    path.push_back(static_cast<char>(c));
+  }
+  return path;
+}
+
+std::vector<std::string> UsbLink::Identities() {
+  const std::vector<Interface> interfaces = Enumerate();
+  size_t control_count = 0;
+  size_t data_count = 0;
+  for (const Interface& entry : interfaces) {
+    ++(entry.is_hid ? control_count : data_count);
+  }
+
+  std::vector<std::string> found;
+  for (const Interface& hid : interfaces) {
+    if (!hid.is_hid) {
+      continue;
+    }
+    /* The same two ways of pairing the halves that Open uses. */
+    bool complete = control_count == 1 && data_count == 1;
+    for (const Interface& data : interfaces) {
+      complete = complete || (!data.is_hid && hid.has_container &&
+                              data.has_container &&
+                              IsEqualGUID(hid.container, data.container));
+    }
+    const std::string identity = IdentityOf(hid);
+    if (complete &&
+        std::find(found.begin(), found.end(), identity) == found.end()) {
+      found.push_back(identity);
+    }
+  }
+  return found;
+}
+
+std::unique_ptr<UsbLink> UsbLink::Open(bool require_panel, std::string* error,
+                                       const std::string& identity) {
   const std::vector<Interface> interfaces = Enumerate();
 
   std::vector<const Interface*> control;
@@ -203,12 +254,16 @@ std::unique_ptr<UsbLink> UsbLink::Open(bool require_panel, std::string* error) {
 
   std::string reason = "no usable interface";
   for (const Interface* hid : control) {
+    if (!identity.empty() && IdentityOf(*hid) != identity) {
+      continue;
+    }
     std::unique_ptr<UsbLink> link(new UsbLink());
     if (!link->OpenHid(hid->path, &reason)) {
       continue;
     }
     link->vid_ = hid->vid;
     link->pid_ = hid->pid;
+    link->present_path_ = hid->path;
 
     /* Prefer the data interface on the same physical device. Fall back to a
      * lone unmatched one only when neither carries a container id, which
@@ -230,6 +285,9 @@ std::unique_ptr<UsbLink> UsbLink::Open(bool require_panel, std::string* error) {
       if (!link->OpenWinUsb(chosen->path, &data_error) && require_panel) {
         reason = data_error;
         continue;
+      }
+      if (link->winusb_) {
+        link->present_path_ = chosen->path;
       }
     } else if (require_panel) {
       reason =
@@ -463,9 +521,12 @@ bool UsbLink::BulkWrite(const uint8_t* data, size_t len) {
 bool UsbLink::StillPresent() const {
   /* Answered from what Windows publishes rather than by asking the adapter.
    * A control exchange with hardware that has just been pulled can block
-   * until it times out. */
+   * until it times out.
+   *
+   * This adapter's own interface, not merely one like it: with two plugged
+   * in, the one left behind would otherwise vouch for the one pulled out. */
   for (const Interface& entry : Enumerate()) {
-    if (!entry.is_hid) {
+    if (entry.path == present_path_) {
       return true;
     }
   }

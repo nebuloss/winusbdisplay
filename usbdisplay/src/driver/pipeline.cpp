@@ -218,7 +218,10 @@ bool Pipeline::Start() {
       "keepalive band %d rows",
       device_->TransferCost(whole), idle_band_rows_);
 
-  thread_ = std::thread(&Pipeline::Run, this);
+  thread_ = std::thread([this, slot = CurrentLogSlot()] {
+    const LogSlotScope tag(slot);
+    Run();
+  });
   return true;
 }
 

@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include "../usb_screens.h"
 #include "control.h"
 
 using namespace usbdisplay;
@@ -432,7 +433,7 @@ void ApplyBrightness(int index, int percent, bool save) {
  *
  * Two deliberate limits:
  *
- * Conditional. If the display is on the desktop in any arrangement this
+ * Conditional. If every display is on the desktop in any arrangement this
  * does nothing, so somebody who has put the panel above the built-in screen
  * or made it their only one does not find it rearranged behind their back.
  *
@@ -442,28 +443,17 @@ void ApplyBrightness(int index, int percent, bool save) {
  * looking, so a user who later detaches this screen on purpose is not
  * fought over it every few seconds. */
 void EnsureDisplayIsOnTheDesktop() {
-  bool present = false;
-  for (DWORD i = 0;; ++i) {
-    DISPLAY_DEVICEW adapter = {};
-    adapter.cb = sizeof(adapter);
-    if (!EnumDisplayDevicesW(nullptr, i, &adapter, 0)) {
-      break;
-    }
-    if (wcsstr(adapter.DeviceString, L"USB Display") == nullptr) {
-      continue;
-    }
-    present = true;
-    if ((adapter.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0) {
-      /* Already a screen, so the job is done and there is no reason to keep
-       * watching. */
-      g_extend_attempts = kExtendAttempts;
-      return;
-    }
-  }
-
-  if (!present) {
+  const UsbScreens screens = CountUsbScreens(L"USB Display");
+  if (screens.present == 0) {
     /* The driver is not up yet, or there is no adapter plugged in. Either
      * way there is nothing to extend onto; keep waiting. */
+    return;
+  }
+
+  /* Every one of them is a screen, so there is nothing to do. Keeps watching
+   * until the attempts run out rather than stopping here, because a second
+   * adapter can arrive some seconds after the first. */
+  if (screens.on_desktop == screens.present) {
     return;
   }
 

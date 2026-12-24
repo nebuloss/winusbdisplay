@@ -39,9 +39,9 @@ IndirectDevice* DeviceFrom(IDDCX_ADAPTER adapter) {
  * soft failure: the framework raises a fatal error that kills the host
  * process, which Windows then reports as a hung driver and takes the device
  * offline. */
-IndirectDevice* DeviceFrom(IDDCX_MONITOR monitor) {
+Head* HeadFrom(IDDCX_MONITOR monitor) {
   auto* wrapper = GetMonitorContext(monitor);
-  return wrapper ? wrapper->device : nullptr;
+  return wrapper ? wrapper->head : nullptr;
 }
 
 EVT_WDF_DEVICE_CONTEXT_CLEANUP EvtDeviceContextCleanup;
@@ -120,15 +120,18 @@ NTSTATUS EvtDeviceD0Entry(WDFDEVICE wdf_device,
 
   IDDCX_ADAPTER_CAPS caps = {};
   caps.Size = sizeof(caps);
-  caps.MaxMonitorsSupported = 1;
+  caps.MaxMonitorsSupported = static_cast<UINT>(kMaxAdapters);
 
   /* The pixel rate the adapter claims it can drive. Every mode is validated
    * against it, so reporting the real USB bandwidth here disqualifies all of
    * them and the monitor then fails to appear with a status that says only
    * "not ready". Report what the modes need; the real bandwidth is handled
-   * by dropping updates, not by lying to the compositor. */
+   * by dropping updates, not by lying to the compositor.
+   *
+   * It covers all the monitors together, so it has to allow for every
+   * connector at once or the second screen is refused its mode. */
   caps.MaxDisplayPipelineRate =
-      static_cast<UINT64>(kMaxFrameWidth) * kMaxFrameHeight * 60;
+      static_cast<UINT64>(kMaxFrameWidth) * kMaxFrameHeight * 60 * kMaxAdapters;
 
   caps.EndPointDiagnostics.Size = sizeof(caps.EndPointDiagnostics);
   /* Declaring that gamma is applied in software is what makes Windows route
@@ -155,9 +158,10 @@ NTSTATUS EvtDeviceD0Entry(WDFDEVICE wdf_device,
   caps.EndPointDiagnostics.pHardwareVersion = &hardware_version;
   caps.EndPointDiagnostics.pFirmwareVersion = &firmware_version;
 
+  /* No cleanup callback, unlike the device's own: this context only borrows
+   * the pointer, and freeing it from both freed it twice. */
   WDF_OBJECT_ATTRIBUTES attributes;
   WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, DeviceContextWrapper);
-  attributes.EvtCleanupCallback = EvtDeviceContextCleanup;
 
   IDARG_IN_ADAPTER_INIT init = {};
   init.WdfDevice = wdf_device;
@@ -232,11 +236,11 @@ NTSTATUS EvtParseMonitorDescription(
 NTSTATUS EvtMonitorGetDefaultModes(
     IDDCX_MONITOR monitor, const IDARG_IN_GETDEFAULTDESCRIPTIONMODES* args,
     IDARG_OUT_GETDEFAULTDESCRIPTIONMODES* out) {
-  IndirectDevice* device = DeviceFrom(monitor);
-  if (!device) {
+  Head* head = HeadFrom(monitor);
+  if (!head) {
     return STATUS_DEVICE_NOT_READY;
   }
-  const std::vector<Mode> modes = device->modes();
+  const std::vector<Mode> modes = head->modes();
 
   out->DefaultMonitorModeBufferOutputCount = FillMonitorModes(
       modes, args->DefaultMonitorModeBufferInputCount,
@@ -255,11 +259,11 @@ NTSTATUS EvtMonitorGetDefaultModes(
 NTSTATUS EvtMonitorQueryModes(IDDCX_MONITOR monitor,
                               const IDARG_IN_QUERYTARGETMODES* args,
                               IDARG_OUT_QUERYTARGETMODES* out) {
-  IndirectDevice* device = DeviceFrom(monitor);
-  if (!device) {
+  Head* head = HeadFrom(monitor);
+  if (!head) {
     return STATUS_DEVICE_NOT_READY;
   }
-  const std::vector<Mode> modes = device->modes();
+  const std::vector<Mode> modes = head->modes();
 
   out->TargetModeBufferOutputCount =
       FillTargetModes(modes, args->TargetModeBufferInputCount,
@@ -276,8 +280,8 @@ NTSTATUS EvtMonitorQueryModes(IDDCX_MONITOR monitor,
 
 NTSTATUS EvtMonitorAssignSwapChain(IDDCX_MONITOR monitor,
                                    const IDARG_IN_SETSWAPCHAIN* args) {
-  IndirectDevice* device = DeviceFrom(monitor);
-  return device ? device->AssignSwapChain(args) : STATUS_DEVICE_NOT_READY;
+  Head* head = HeadFrom(monitor);
+  return head ? head->AssignSwapChain(args) : STATUS_DEVICE_NOT_READY;
 }
 
 /* The one route by which an ordinary Windows brightness tool can reach this
@@ -291,14 +295,14 @@ NTSTATUS EvtMonitorAssignSwapChain(IDDCX_MONITOR monitor,
  * announces. Anything that calls SetDeviceGammaRamp therefore lands here. */
 NTSTATUS EvtMonitorSetGammaRamp(IDDCX_MONITOR monitor,
                                 const IDARG_IN_SET_GAMMARAMP* args) {
-  IndirectDevice* device = DeviceFrom(monitor);
-  return device ? device->SetGammaRamp(args) : STATUS_DEVICE_NOT_READY;
+  Head* head = HeadFrom(monitor);
+  return head ? head->SetGammaRamp(args) : STATUS_DEVICE_NOT_READY;
 }
 
 NTSTATUS EvtMonitorUnassignSwapChain(IDDCX_MONITOR monitor) {
-  IndirectDevice* device = DeviceFrom(monitor);
-  if (device) {
-    device->UnassignSwapChain();
+  Head* head = HeadFrom(monitor);
+  if (head) {
+    head->UnassignSwapChain();
   }
   return STATUS_SUCCESS;
 }

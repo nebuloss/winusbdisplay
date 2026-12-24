@@ -13,10 +13,13 @@
 
 namespace usbdisplay {
 
-std::unique_ptr<DisplayDevice> OpenDisplayDevice(std::string* error) {
+std::vector<std::string> ListDisplayDevices() { return UsbLink::Identities(); }
+
+std::unique_ptr<DisplayDevice> OpenDisplayDevice(const std::string& identity,
+                                                 std::string* error) {
   /* One probe today. A second supported adapter would add another here, and
    * nothing else in the driver would change. */
-  std::unique_ptr<UsbLink> link = UsbLink::Open(true, error);
+  std::unique_ptr<UsbLink> link = UsbLink::Open(true, error, identity);
   if (!link) {
     return nullptr;
   }

@@ -58,6 +58,8 @@
 #include <string>
 #include <vector>
 
+#include "../usb_screens.h"
+
 namespace {
 
 /* Where the payload sits relative to this program, which is beside it. */
@@ -488,7 +490,7 @@ bool DriverRanThisSession(std::wstring* because) {
   return false;
 }
 
-/* Is our monitor part of the desktop?
+/* Are all of our monitors part of the desktop?
  *
  * A monitor arriving is not the same as a screen appearing, and this is the
  * distinction that made the display look broken while every other signal
@@ -499,25 +501,13 @@ bool DriverRanThisSession(std::wstring* because) {
  * desktop, and our adapter sitting there at 1920x1080 with 489 MB sent and
  * nothing dropped.
  *
- * `found` says whether the adapter exists at all, which separates "there is
+ * `found` says whether any is plugged in at all, which separates "there is
  * nothing to attach" from "there is, and it is not attached". */
 bool MonitorIsOnTheDesktop(bool* found) {
-  *found = false;
-  for (DWORD i = 0;; ++i) {
-    DISPLAY_DEVICEW adapter = {};
-    adapter.cb = sizeof(adapter);
-    if (!EnumDisplayDevicesW(nullptr, i, &adapter, 0)) {
-      break;
-    }
-    if (wcsstr(adapter.DeviceString, kAdapterMatch) == nullptr) {
-      continue;
-    }
-    *found = true;
-    if ((adapter.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0) {
-      return true;
-    }
-  }
-  return false;
+  const usbdisplay::UsbScreens screens =
+      usbdisplay::CountUsbScreens(kAdapterMatch);
+  *found = screens.present > 0;
+  return screens.present > 0 && screens.on_desktop == screens.present;
 }
 
 /* Extends the desktop onto our monitor, if it is not on it already.

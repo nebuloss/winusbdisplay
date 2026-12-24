@@ -271,6 +271,7 @@ SOURCES=(
   src/driver/graphics.cpp
   src/driver/cursor.cpp
   src/driver/pipeline.cpp
+  src/driver/head.cpp
   src/driver/device.cpp
   src/driver/driver.cpp
 )

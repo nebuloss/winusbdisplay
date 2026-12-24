@@ -292,6 +292,19 @@ it coincides with the driver's log stopping, and as noise when it follows a
 deliberate disable.** The distinguishing question is whether the log has a
 closing line after it. See the cold boot hang entry below for the cause.
 
+**And 10121 is never noise.** It is a runtime error inside the driver's own
+library, and it appeared the first time two dongles ran together: both
+pipelines were using one conversion thread pool that assumed a single caller.
+The log showed the other half of the same fault, ending at
+`UnassignSwapChain` for a screen that had sent nothing, because its frame
+thread was waiting for work that had been overwritten. The driver then came
+up on Windows' next attempt and looked fine, so **check the event log after
+an install even when both screens are lit**. With the pool fixed, and the
+display adapter's context no longer freeing an object the device also freed,
+an install and two restarts produced no 10111, 10120 or 10121 at all. That
+is few enough to be encouraging and not enough to call the older 10111s on a
+forced restart explained.
+
 ## Text shimmer: unresolved
 
 Small text, particularly in File Explorer, shimmers on the USB panel. The

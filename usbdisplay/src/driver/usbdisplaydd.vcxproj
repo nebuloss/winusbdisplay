@@ -110,6 +110,7 @@
     <ClCompile Include="sender.cpp" />
     <ClCompile Include="pipeline.cpp" />
     <ClCompile Include="cursor.cpp" />
+    <ClCompile Include="head.cpp" />
     <ClCompile Include="device.cpp" />
     <ClCompile Include="graphics.cpp" />
     <ClCompile Include="driver.cpp" />
@@ -122,6 +123,7 @@
     <ClInclude Include="..\core\display_device.h" />
     <ClInclude Include="..\core\macrosilicon.h" />
     <ClInclude Include="..\core\mode.h" />
+    <ClInclude Include="..\core\slots.h" />
     <ClInclude Include="..\render\rect.h" />
     <ClInclude Include="..\render\damage.h" />
     <ClInclude Include="..\render\convert.h" />
@@ -130,6 +132,7 @@
     <ClInclude Include="settings.h" />
     <ClInclude Include="sender.h" />
     <ClInclude Include="pipeline.h" />
+    <ClInclude Include="head.h" />
     <ClInclude Include="device.h" />
   </ItemGroup>
 

@@ -59,6 +59,7 @@ const char* kPortableSources[] = {
 const char* kPortableHeaders[] = {
     "src/core/proto.h",   "src/core/mode.h",         "src/core/link.h",
     "src/core/display_device.h", "src/core/macrosilicon.h",
+    "src/core/slots.h",
     "src/render/rect.h",  "src/render/damage.h",     "src/render/convert.h",
     "tests/testing.h",
 };

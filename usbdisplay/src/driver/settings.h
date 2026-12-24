@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include "../render/convert.h"
 
 namespace usbdisplay {
@@ -48,5 +50,11 @@ struct Settings {
  * frame loop, which is how a brightness change takes effect without the
  * monitor having to be restarted. */
 Settings ReadSettings();
+
+/* Which adapter was last on each of the display's connectors, so that it can
+ * have the same one again. See core/slots.h. Kept beside the settings
+ * because it is the one key the driver's account is allowed to write. */
+std::string ReadRememberedAdapter(int slot);
+bool RememberAdapter(int slot, const std::string& identity);
 
 }  // namespace usbdisplay

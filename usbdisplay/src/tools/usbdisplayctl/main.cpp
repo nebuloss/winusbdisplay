@@ -32,14 +32,42 @@ namespace {
 
 std::string g_dump_directory;
 
+/* Which adapter to talk to when several are plugged in: a product id or an
+ * identity, both as `list` prints them. Empty for whichever opens first. */
+std::string g_device;
+
+/* Turns that into the identity of an adapter that is present. */
+bool ResolveDevice(std::string* identity) {
+  identity->clear();
+  if (g_device.empty()) {
+    return true;
+  }
+  for (const UsbLink::Interface& entry : UsbLink::Enumerate()) {
+    if (!entry.is_hid) {
+      continue;
+    }
+    char product[8];
+    _snprintf_s(product, sizeof(product), _TRUNCATE, "%04X", entry.pid);
+    const std::string candidate = UsbLink::IdentityOf(entry);
+    if (_stricmp(product, g_device.c_str()) == 0 ||
+        _stricmp(candidate.c_str(), g_device.c_str()) == 0) {
+      *identity = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
 void PrintUsage() {
   printf(
       "usbdisplayctl - MacroSilicon USB display bring-up tool\n"
       "\n"
-      "usage: usbdisplayctl [--dump DIR] <command> [options]\n"
+      "usage: usbdisplayctl [--dump DIR | --device ID] <command> [options]\n"
       "\n"
       "  --dump DIR      write transfers to DIR instead of the dongle, so\n"
       "                  the frame pipeline can be checked with no hardware\n"
+      "  --device ID     which dongle, when there are several: a product id\n"
+      "                  such as 9133, or an identity, as list prints them\n"
       "\n"
       "reads, no driver installation needed:\n"
       "  list            USB interfaces Windows can see\n"
@@ -79,7 +107,16 @@ std::unique_ptr<MacroSiliconDevice> OpenChip(bool require_panel,
   }
 
   std::string error;
-  std::unique_ptr<UsbLink> link = UsbLink::Open(require_panel, &error);
+  std::string identity;
+  if (!ResolveDevice(&identity)) {
+    if (!quiet) {
+      fprintf(stderr, "error: no adapter matches %s, see the list command\n",
+              g_device.c_str());
+    }
+    return nullptr;
+  }
+  std::unique_ptr<UsbLink> link =
+      UsbLink::Open(require_panel, &error, identity);
   if (!link) {
     if (!quiet) {
       fprintf(stderr, "error: %s\n", error.c_str());
@@ -164,8 +201,9 @@ int CmdList() {
   }
 
   for (const UsbLink::Interface& entry : interfaces) {
-    printf("%-8s %04X:%04X  %S\n", entry.is_hid ? "control" : "pixels",
-           entry.vid, entry.pid, entry.path.c_str());
+    printf("%-8s %04X:%04X  %s\n         %S\n",
+           entry.is_hid ? "control" : "pixels", entry.vid, entry.pid,
+           UsbLink::IdentityOf(entry).c_str(), entry.path.c_str());
   }
 
   bool has_data = false;
@@ -989,6 +1027,11 @@ int main(int argc, char** argv) {
   while (index < argc && strncmp(argv[index], "--", 2) == 0) {
     if (strcmp(argv[index], "--dump") == 0 && index + 1 < argc) {
       g_dump_directory = argv[index + 1];
+      index += 2;
+      continue;
+    }
+    if (strcmp(argv[index], "--device") == 0 && index + 1 < argc) {
+      g_device = argv[index + 1];
       index += 2;
       continue;
     }

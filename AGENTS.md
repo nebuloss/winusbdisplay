@@ -120,8 +120,8 @@ needs. `TEST(group, name)` registers at static initialisation; the filter
 argument matches the *group*, so the groups are the only names worth
 knowing: `rect`, `alignment`, `planner`, `rectset`, `tracker`, `refinement`,
 `costmodel`, `conversion`, `brightness`, `framing`, `protocol`, `health`,
-`cost`, `mute`, `memory`, `defaultmode`, `modeset`, `transfer`, `errors`,
-`cursor`, `portability`. A failing `CHECK` records and continues, so one run
+`cost`, `mute`, `memory`, `defaultmode`, `slots`, `modeset`, `transfer`,
+`errors`, `cursor`, `portability`. A failing `CHECK` records and continues, so one run
 reports everything broken. Prefer `CHECK_EQ_BECAUSE` and `CHECK_BECAUSE`:
 the sentence is printed on failure and is how a broken test says which
 behaviour was lost. `make test` takes no filter; only `test.bat` does.
@@ -165,6 +165,12 @@ usbdisplay\build\usbdisplayctl.exe --dump out testpattern   # offline pipeline
 usbdisplay\build\usbdisplayctl.exe benchsizes      # re-measure the cost model
 usbdisplay\build\usbdisplayctl.exe testpattern --bars
 ```
+
+**With several dongles plugged in, say which one**: `--device 9133`, or an
+identity as `list` prints it, before the command. Without it the tool takes
+the first it can open, which with the driver running is the one the driver is
+*not* using, and reading that one's registers as though they were the other's
+produced a confident and entirely false report of a dark panel.
 
 Five commands are deliberately missing from its own usage text because they
 are for investigation rather than use: `health`, `enable`, `trigger`, `peek`
@@ -243,7 +249,11 @@ usbdisplay/src/render/ rect.*        rectangles and the cost model interface
                                      converted pixels; arithmetic only, so
                                      it can be tested without a compositor
 usbdisplay/src/driver/   driver.cpp     the display callbacks
-                      device.*       adapter, monitor, mode list
+                      device.*       the one display adapter, finding
+                                     dongles, and which connector each gets
+                      head.*         everything there is one of per dongle:
+                                     monitor, mode list, lock, and the
+                                     objects below
                       pipeline.*     the frame loop
                       sender.*       the thread that owns the USB write
                       graphics.*     the long lived Direct3D device
@@ -478,6 +488,20 @@ to, is the one that found it.
 
 Each cost real investigation; the evidence is in `docs/protocol-notes.md`.
 
+- **Several dongles work at once, up to `kMaxAdapters`, as one display
+  adapter with a monitor each.** Measured with an MS912C and an MS9132
+  together. Three things about it are not obvious:
+  **Anything process-wide is now shared between frame threads.** The
+  conversion thread pool assumed one caller, and two screens drawing at once
+  crashed the host or hung a pipeline for ever; it recovered only because
+  Windows restarts the driver, so it *looked* like it worked. Check any new
+  static for this.
+  **Each dongle has a remembered connector**, `Connector0` and up in the
+  settings key, because Windows ties the layout to the connector number and
+  the order dongles are found in differs between a boot and a restart.
+  **Windows commits every monitor's mode whenever any one changes**, so an
+  unchanged one is skipped rather than reprogrammed.
+  `Brightness` and `Contrast` are still one value for all of them.
 - **The adapter is vsync locked at 60 Hz, on both families.** Cost is
   quantised into 16.67 ms slots. **How much fits in a slot differs by chip
   and is read from it, never assumed**: about 520 KB on the USB 2 parts, a

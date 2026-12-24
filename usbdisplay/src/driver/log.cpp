@@ -16,6 +16,7 @@ namespace {
 std::mutex g_mutex;
 std::string g_path;
 bool g_resolved = false;
+thread_local int t_slot = -1;
 
 /* LOCAL SERVICE can write to the Windows temp directory; fall back to the
  * process temp path if that is locked down. */
@@ -103,11 +104,23 @@ void Log(const char* format, ...) {
   _vsnprintf_s(body, sizeof(body), _TRUNCATE, format, args);
   va_end(args);
 
+  char slot[16] = "";
+  if (t_slot >= 0) {
+    _snprintf_s(slot, sizeof(slot), _TRUNCATE, "#%d ", t_slot);
+  }
+
   char line[1200];
-  _snprintf_s(line, sizeof(line), _TRUNCATE, "%02u:%02u:%02u.%03u [%lu] %s\r\n",
-              now.wHour, now.wMinute, now.wSecond, now.wMilliseconds,
-              GetCurrentProcessId(), body);
+  _snprintf_s(line, sizeof(line), _TRUNCATE,
+              "%02u:%02u:%02u.%03u [%lu] %s%s\r\n", now.wHour, now.wMinute,
+              now.wSecond, now.wMilliseconds, GetCurrentProcessId(), slot,
+              body);
   Write(line);
 }
+
+LogSlotScope::LogSlotScope(int slot) : previous_(t_slot) { t_slot = slot; }
+
+LogSlotScope::~LogSlotScope() { t_slot = previous_; }
+
+int CurrentLogSlot() { return t_slot; }
 
 }  // namespace usbdisplay

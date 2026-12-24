@@ -26,6 +26,10 @@ int Clamp(int value, int low, int high) {
   return value < low ? low : (value > high ? high : value);
 }
 
+std::string SlotValueName(int slot) {
+  return "Connector" + std::to_string(slot);
+}
+
 }  // namespace
 
 Settings ReadSettings() {
@@ -51,6 +55,31 @@ Settings ReadSettings() {
 
   RegCloseKey(key);
   return settings;
+}
+
+std::string ReadRememberedAdapter(int slot) {
+  char value[256] = {0};
+  DWORD size = sizeof(value);
+  if (RegGetValueA(HKEY_LOCAL_MACHINE, "SOFTWARE\\usbdisplay",
+                   SlotValueName(slot).c_str(), RRF_RT_REG_SZ, nullptr, value,
+                   &size) != ERROR_SUCCESS) {
+    return std::string();
+  }
+  return value;
+}
+
+bool RememberAdapter(int slot, const std::string& identity) {
+  HKEY key = nullptr;
+  if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kSettingsKey, 0, KEY_SET_VALUE,
+                    &key) != ERROR_SUCCESS) {
+    return false;
+  }
+  const LSTATUS status = RegSetValueExA(
+      key, SlotValueName(slot).c_str(), 0, REG_SZ,
+      reinterpret_cast<const BYTE*>(identity.c_str()),
+      static_cast<DWORD>(identity.size() + 1));
+  RegCloseKey(key);
+  return status == ERROR_SUCCESS;
 }
 
 }  // namespace usbdisplay
